@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>American Yacht Club — Email Signature</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #222; max-width: 760px; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: #1F2D6B; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  p.note { color: #555; font-size: 14px; margin: 4px 0 16px; }
+  form { display: grid; grid-template-columns: 170px 1fr; gap: 10px 12px; align-items: center; font-size: 14px; }
+  label { font-weight: 600; }
+  input { font: inherit; padding: 7px 9px; border: 1px solid #bbb; border-radius: 6px; width: 100%; box-sizing: border-box; }
+  .email { display: flex; align-items: center; gap: 6px; }
+  .email input { flex: 1; }
+  .hint { grid-column: 2; color: #666; font-size: 12px; margin-top: -6px; }
+  .box { border: 1px dashed #bbb; padding: 20px; margin: 12px 0; background: #fff; }
+  button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 6px; border: 1px solid #1F2D6B; background: #1F2D6B; color: #fff; cursor: pointer; }
+  button.secondary { background: #fff; color: #1F2D6B; }
+  .status { margin-left: 10px; font-size: 13px; color: #2e7d32; }
+  .hint.err { color: #b00020; }
+  .check { grid-column: 2; display: flex; align-items: center; gap: 8px; font-weight: normal; }
+  .check input { width: auto; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  pre { background: #f5f5f5; padding: 12px; font-size: 13px; white-space: pre-wrap; }
+  ol { font-size: 14px; padding-left: 20px; }
+  @media (max-width: 560px) { form { grid-template-columns: 1fr; } .hint { grid-column: 1; } }
+</style>
+</head>
+<body>
+
+<h1>American Yacht Club email signature</h1>
+<p class="note">Fill in your details, copy the signature, and paste it into Gmail. Nothing you type here is saved or sent anywhere.</p>
+
+<form id="f" onsubmit="return false">
+  <label for="name">Name</label>
+  <input id="name" value="" placeholder="Captain Jack Sparrow" autocomplete="name">
+
+  <label for="title">Office or title</label>
+  <input id="title" value="" placeholder="Keeper of the Snack Locker">
+  <div class="hint">For example: Rear Commodore · Chair, Yard Committee · Launch Manager</div>
+
+  <label for="role">Role address</label>
+  <div class="email"><input id="role" value="" placeholder="snacklocker"><span>@americanyachtclub.org</span></div>
+  <div class="hint">Your office's or committee's club address, not your personal one.</div>
+
+  <label for="cell">Phone (optional)</label>
+  <input id="cell" value="" placeholder="978-555-0123" autocomplete="tel">
+  <div class="hint" id="cellHint">Any phone you want people to call (cell, home or work). US number, any format. It's shown as 978-555-0123. Leave blank to keep your number out.</div>
+
+  <label class="check"><input type="checkbox" id="fdn" checked> Include AYC Foundation (ayc-foundation.org)</label>
+</form>
+
+<h2>Your signature</h2>
+<p class="note" id="sampleNote">This is a sample. Fill in your name and role address to make yours.</p>
+<div class="box" id="sig"></div>
+<button id="copyHtml">Copy signature</button>
+<span class="status" id="status"></span>
+
+<h2>Set it up in Gmail</h2>
+<ol>
+  <li>Gmail → Settings (gear) → <b>See all settings</b> → <b>General</b> → <b>Signature</b> → <b>Create new</b>. Name it after your office.</li>
+  <li>Click in the signature box and paste (⌘V on a Mac, Ctrl+V on Windows).</li>
+  <li>Under <b>Signature defaults</b>, choose your role address, then set <b>For new emails use</b> to this signature. Leave "On reply/forward use" as it is (you can change it if you like your signature on replies too).</li>
+  <li><b>Save Changes</b> at the bottom of the page.</li>
+</ol>
+
+<h2>Phone version (Gmail app)</h2>
+<p class="note">The Gmail phone apps only take plain text. Copy this into the app's signature setting for your club account.</p>
+<pre id="plain"></pre>
+<button class="secondary" id="copyText">Copy phone version</button>
+<span class="status" id="status2"></span>
+
+<script>
+const LOGO = "https://assets.americanyachtclub.org/email/ayc-medallion.png";
+const SITE = "https://americanyachtclub.org";
+const FDN = "https://ayc-foundation.org";
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+const SAMPLE = { name: "Captain Jack Sparrow", title: "Keeper of the Snack Locker", role: "snacklocker", cell: "9785550123" };
+const CELL_HINT = "Any phone you want people to call (cell, home or work). US number, any format. It's shown as 978-555-0123. Leave blank to keep your number out.";
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Returns {display, tel} for a valid 10-digit US number, null if blank, false if invalid.
+function phone(raw) {
+  let d = raw.replace(/\D/g, "");
+  if (!d) return null;
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  if (d.length !== 10) return false;
+  return { display: `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`, tel: "+1" + d };
+}
+
+function isSample() {
+  return !$("name").value.trim() && !$("role").value.trim();
+}
+
+function values() {
+  const sample = isSample();
+  const pick = id => $(id).value.trim() || (sample ? SAMPLE[id] : "");
+  const role = pick("role").replace(/@.*$/, "");
+  return {
+    name: pick("name"),
+    title: pick("title"),
+    email: role ? role + "@americanyachtclub.org" : "",
+    cell: phone(pick("cell")),
+    fdn: $("fdn").checked,
+    sample
+  };
+}
+
+function buildHtml(v) {
+  const link = "color: #1F2D6B; text-decoration: none;";
+  const small = "font-size: 12px; color: #666666; line-height: 18px;";
+  const contact = [];
+  if (v.cell) contact.push(`<a href="tel:${v.cell.tel}" style="${link}">${v.cell.display}</a>`);
+  if (v.email) contact.push(`<a href="mailto:${esc(v.email)}" style="${link}">${esc(v.email)}</a>`);
+  const sites = [`<a href="${SITE}" style="${link}">americanyachtclub.org</a>`];
+  if (v.fdn) sites.push(`<a href="${FDN}" style="${link}">ayc-foundation.org</a>`);
+  return `<table cellpadding="0" cellspacing="0" border="0" style="font-family: ${FONT}; border-collapse: collapse;">
+  <tr>
+    <td style="padding: 0 12px 0 0; vertical-align: middle;">
+      <a href="${SITE}" style="text-decoration: none;"><img src="${LOGO}" width="72" height="72" alt="American Yacht Club" style="display: block; border: 0; width: 72px; height: 72px;"></a>
+    </td>
+    <td style="padding: 0 0 0 12px; vertical-align: middle; border-left: 2px solid #B8962E;">
+      <div style="font-size: 15px; font-weight: bold; color: #1F2D6B; line-height: 20px;">${esc(v.name)}</div>
+      ${v.title ? `<div style="font-size: 13px; color: #444444; line-height: 18px;">${esc(v.title)}</div>` : ""}
+      <div style="font-size: 13px; color: #444444; line-height: 18px;">American Yacht Club &middot; Newburyport, Massachusetts</div>
+      ${contact.length ? `<div style="${small}">${contact.join(" &middot; ")}</div>` : ""}
+      <div style="${small}">${sites.join(" &middot; ")}</div>
+    </td>
+  </tr>
+</table>`;
+}
+
+function buildText(v) {
+  const lines = [v.name];
+  if (v.title) lines.push(v.title);
+  lines.push("American Yacht Club · Newburyport, Massachusetts");
+  const contact = [];
+  if (v.cell) contact.push(v.cell.display);
+  if (v.email) contact.push(v.email);
+  if (contact.length) lines.push(contact.join(" · "));
+  lines.push(v.fdn ? "americanyachtclub.org · ayc-foundation.org" : "americanyachtclub.org");
+  return lines.join("\n");
+}
+
+function render() {
+  const v = values();
+  const bad = v.cell === false;
+  $("cellHint").textContent = bad ? "That doesn't look like a 10-digit US number. It's left out until it's fixed." : CELL_HINT;
+  $("cellHint").classList.toggle("err", bad);
+  $("sampleNote").style.display = v.sample ? "" : "none";
+  const ready = !v.sample && v.name && v.email;
+  $("copyHtml").disabled = !ready;
+  $("copyText").disabled = !ready;
+  $("sig").innerHTML = buildHtml(v);
+  $("plain").textContent = buildText(v);
+}
+
+// Tidy the number into 978-555-0123 when the person leaves the field.
+function tidyCell() {
+  const p = phone($("cell").value);
+  if (p) $("cell").value = p.display;
+  render();
+}
+
+function flash(id, msg) {
+  $(id).textContent = msg;
+  setTimeout(() => { $(id).textContent = ""; }, 2500);
+}
+
+async function copyHtml() {
+  const html = $("sig").innerHTML;
+  const text = buildText(values());
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      "text/html": new Blob([html], { type: "text/html" }),
+      "text/plain": new Blob([text], { type: "text/plain" })
+    })]);
+    flash("status", "Copied. Now paste it into Gmail.");
+  } catch (e) {
+    // Fallback: select the rendered signature and copy it.
+    const range = document.createRange();
+    range.selectNodeContents($("sig"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const ok = document.execCommand("copy");
+    sel.removeAllRanges();
+    flash("status", ok ? "Copied. Now paste it into Gmail." : "Select the signature above and copy it by hand.");
+  }
+}
+
+async function copyText() {
+  try {
+    await navigator.clipboard.writeText(buildText(values()));
+    flash("status2", "Copied.");
+  } catch (e) {
+    flash("status2", "Select the text above and copy it by hand.");
+  }
+}
+
+["name", "title", "role", "cell"].forEach(id => $(id).addEventListener("input", render));
+$("cell").addEventListener("blur", tidyCell);
+$("fdn").addEventListener("change", render);
+$("copyHtml").addEventListener("click", copyHtml);
+$("copyText").addEventListener("click", copyText);
+render();
+</script>
+</body>
+</html>
